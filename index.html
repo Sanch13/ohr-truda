@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>30-sec Risk Assessment</title>
+    <!-- Подключаем React и Babel для работы JSX в браузере -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Tailwind CSS для стилей -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .bg-lime-brand { background-color: #C4D600; }
+        .text-lime-brand { color: #C4D600; }
+        .bg-grey-brand { background-color: #707372; }
+        .border-lime-brand { border-color: #C4D600; }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Компонент иконки (простой обертка для Lucide)
+        const Icon = ({ name, size = 18, className = "" }) => {
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+            }, []);
+            return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+        };
+
+        const QUESTIONS = [
+            { id: 'q1', text: 'Обеспечен ли я всеми необходимыми средствами индивидуальной защиты (СИЗ)?', type: 'yesno' },
+            { id: 'q2', text: 'Все ли необходимые СИЗ находятся в исправном и чистом состоянии?', type: 'yesno' },
+            { id: 'q3', text: 'Использую ли я все необходимые СИЗ в процессе выполнения работ?', type: 'yesno' },
+            { id: 'q4', text: 'Есть ли у меня свободный ДОСТУП к рабочей зоне?', type: 'yesno' },
+            { id: 'q5', text: 'Является ли рабочая зона ЧИСТОЙ и незагроможденной?', type: 'yesno' },
+            { id: 'q6', text: 'Обеспечен ли я всеми необходимыми ИНСТРУМЕНТАМИ для выполнения работы?', type: 'yesno' },
+            { id: 'q7', text: 'Все ли необходимые ИНСТРУМЕНТЫ находятся в исправном и чистом состоянии?', type: 'yesno' },
+            { id: 'q8', text: 'Соблюдаю ли я правила сортировки ОТХОДОВ?', type: 'yesno' },
+            { id: 'q9', text: 'Знаю ли я места сбора ОТХОДОВ?', type: 'yesno' },
+            { id: 'q10', text: 'Знаю ли я ближайшие эвакуационные выходы и пункты сбора?', type: 'yesno' },
+            { id: 'q11', text: 'Знаю ли я где размещены ближайшие средства пожаротушения и ручные пожарные извещатели?', type: 'yesno' },
+            { id: 'q12', text: 'Знаю ли я, где находится ближайшая АПТЕЧКА ПЕРВОЙ ПОМОЩИ?', type: 'yesno' },
+            { id: 'q13', text: 'Знаю ли я безопасные методы работы с ГОРЯЧИМИ, ОСТРЫМИ или ТЯЖЕЛЫМИ ИНСТРУМЕНТАМИ?', type: 'yesno' },
+            { id: 'q14', text: 'Связана ли выполняемая работа с ГОРЯЧИМИ, ОСТРЫМИ или ТЯЖЕЛЫМИ?', type: 'multichoice', options: ['Горячими', 'Острыми', 'Тяжелыми', 'Нет'] },
+            { id: 'q15', text: 'Есть ли вероятность СМЕЩЕНИЯ, ПРОТЕКАНИЯ или УДАРА?', type: 'multichoice', options: ['Смещения', 'Протекания', 'Удара', 'Нет'] },
+            { id: 'q16', text: 'Придется ли мне использовать ХИМИЧЕСКИЕ ВЕЩЕСТВА (смазки и т.п.)?', type: 'yesno' },
+            { id: 'q17', text: 'Может ли моя работа препятствовать другим людям или выполнению других заданий?', type: 'yesno' },
+            { id: 'q18', text: 'Существует ли риск загрязнения готовой продукции?', type: 'yesno' },
+            { id: 'q19', text: 'Существует ли риск возникновения проблем с качеством продукции?', type: 'yesno' },
+            { id: 'q20', text: 'Есть ли Другие потенциально опасные ситуации?', type: 'yesno' }
+        ];
+
+        function App() {
+            const [view, setView] = useState('form');
+            const [meta, setMeta] = useState({ fullName: '', position: '', workType: '', location: '', date: '', time: '' });
+            const [answers, setAnswers] = useState({});
+            const [final, setFinal] = useState({ risksIdentified: null, correctiveActions: '' });
+
+            useEffect(() => {
+                const now = new Date();
+                setMeta(prev => ({ 
+                    ...prev, 
+                    date: now.toISOString().split('T')[0], 
+                    time: now.toTimeString().split(' ')[0].substring(0, 5) 
+                }));
+                const initialAnswers = {};
+                QUESTIONS.forEach(q => { initialAnswers[q.id] = { value: q.type === 'multichoice' ? [] : null, comment: '' }; });
+                setAnswers(initialAnswers);
+            }, []);
+
+            const handleAnswerChange = (questionId, value, type) => {
+                setAnswers(prev => {
+                    const current = prev[questionId];
+                    if (type === 'multichoice') {
+                        let newValues = Array.isArray(current.value) ? [...current.value] : [];
+                        if (value === 'Нет') return { ...prev, [questionId]: { ...current, value: ['Нет'] } };
+                        newValues = newValues.filter(v => v !== 'Нет');
+                        newValues = newValues.includes(value) ? newValues.filter(v => v !== value) : [...newValues, value];
+                        return { ...prev, [questionId]: { ...current, value: newValues } };
+                    }
+                    return { ...prev, [questionId]: { ...current, value } };
+                });
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                console.log("Submit:", { meta, answers, final });
+                setView('success');
+                window.scrollTo(0, 0);
+            };
+
+            if (view === 'success') {
+                return (
+                    <div className="min-h-screen flex items-center justify-center p-4">
+                        <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8 text-center border-t-8 border-lime-brand">
+                            <Icon name="check-circle" size={60} className="text-lime-brand mx-auto mb-4" />
+                            <h2 className="text-2xl font-bold mb-2 text-gray-700">Оценка завершена</h2>
+                            <p className="text-gray-500 mb-8 italic text-sm">Безопасность начинается с тебя</p>
+                            <button onClick={() => window.location.reload()} className="w-full bg-lime-brand text-white font-black py-4 rounded-xl uppercase">Новая оценка</button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen pb-24">
+                    <div className="bg-grey-brand text-white p-6 rounded-b-3xl shadow-md sticky top-0 z-10">
+                        <div className="max-w-md mx-auto">
+                            <h1 className="text-xl font-bold flex items-center gap-2 mb-1 uppercase tracking-tighter">
+                                <Icon name="clipboard-check" className="text-lime-brand" />
+                                Оценка рисков (30 сек)
+                            </h1>
+                            <p className="text-gray-300 text-[11px] font-bold uppercase tracking-[0.1em]">Безопасность начинается с тебя</p>
+                        </div>
+                    </div>
+
+                    <form onSubmit={handleSubmit} className="max-w-md mx-auto px-4 mt-6 space-y-6">
+                        <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4 border-l-4 border-lime-brand">
+                            <h2 className="font-black text-gray-500 flex items-center gap-2 border-b pb-2 text-[11px] uppercase tracking-widest">
+                                <Icon name="info" size={16} /> Общая информация
+                            </h2>
+                            <div className="space-y-4">
+                                <input required placeholder="ФИО" className="w-full bg-gray-50 border p-3 rounded-xl text-sm" value={meta.fullName} onChange={e => setMeta({...meta, fullName: e.target.value})} />
+                                <input required placeholder="Должность" className="w-full bg-gray-50 border p-3 rounded-xl text-sm" value={meta.position} onChange={e => setMeta({...meta, position: e.target.value})} />
+                                <input required placeholder="Вид работы" className="w-full bg-gray-50 border p-3 rounded-xl text-sm" value={meta.workType} onChange={e => setMeta({...meta, workType: e.target.value})} />
+                                <input required placeholder="Место" className="w-full bg-gray-50 border p-3 rounded-xl text-sm" value={meta.location} onChange={e => setMeta({...meta, location: e.target.value})} />
+                                <div className="grid grid-cols-2 gap-2">
+                                    <input type="date" className="bg-gray-50 border p-3 rounded-xl text-xs" value={meta.date} onChange={e => setMeta({...meta, date: e.target.value})} />
+                                    <input type="time" className="bg-gray-50 border p-3 rounded-xl text-xs" value={meta.time} onChange={e => setMeta({...meta, time: e.target.value})} />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4">
+                            {QUESTIONS.map((q, idx) => (
+                                <div key={q.id} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-50">
+                                    <p className="text-gray-800 font-bold text-sm mb-4 leading-relaxed">
+                                        <span className="text-lime-brand mr-2 font-black italic">{idx + 1}.</span> {q.text}
+                                    </p>
+                                    {q.type === 'yesno' ? (
+                                        <div className="flex gap-2">
+                                            {['Да', 'Нет'].map(v => (
+                                                <button key={v} type="button" onClick={() => handleAnswerChange(q.id, v, 'yesno')}
+                                                    className={`flex-1 py-3 rounded-xl font-black text-xs uppercase ${answers[q.id]?.value === v ? (v === 'Да' ? 'bg-lime-brand text-white' : 'bg-grey-brand text-white') : 'bg-gray-100 text-gray-400'}`}
+                                                >{v}</button>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-wrap gap-2">
+                                            {q.options.map(opt => (
+                                                <button key={opt} type="button" onClick={() => handleAnswerChange(q.id, opt, 'multichoice')}
+                                                    className={`px-4 py-2 rounded-lg font-bold text-[10px] uppercase ${answers[q.id]?.value?.includes(opt) ? 'bg-lime-brand text-white' : 'bg-gray-100 text-gray-400'}`}
+                                                >{opt}</button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="bg-red-50 rounded-2xl p-5 border border-red-100 mb-10 space-y-4">
+                            <p className="text-sm font-bold text-gray-700 uppercase">Риски идентифицированы?</p>
+                            <div className="flex gap-2">
+                                {['Да', 'Нет'].map(v => (
+                                    <button key={v} type="button" onClick={() => setFinal({...final, risksIdentified: v})}
+                                        className={`flex-1 py-3 rounded-xl font-black text-xs border-2 ${final.risksIdentified === v ? (v === 'Да' ? 'bg-red-600 border-red-600 text-white' : 'bg-green-600 border-green-600 text-white') : 'bg-white text-gray-300'}`}
+                                    >{v}</button>
+                                ))}
+                            </div>
+                            <textarea placeholder="Корректирующие действия..." className="w-full bg-white border rounded-xl p-3 text-sm" rows="3" value={final.correctiveActions} onChange={e => setFinal({...final, correctiveActions: e.target.value})} />
+                        </div>
+
+                        <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-sm border-t z-30">
+                            <button type="submit" className="w-full max-w-md mx-auto flex items-center justify-center gap-2 bg-lime-brand text-white font-black py-4 rounded-xl uppercase tracking-widest">
+                                <Icon name="send" /> Завершить оценку
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
